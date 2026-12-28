@@ -13,7 +13,7 @@ function themesFor(list){return themeRules.map(rule=>({name:rule.name,n:list.fil
 function suggestSummary(list){const themes=themesFor(list);const titles={'思维与决策':'理性思考者','人性与关系':'关系探索者','时间与财富':'时间规划者','学习与创造':'终身学习者','哲学与生命':'生活探索者'};return {title:themes.length>=3?'生活探索者':titles[themes[0]]||'阅读探索者',themes};}
 function status(s){$('uploadStatus').textContent=s;}
 function markChanged(){revision++;if(generated){$('resultStatus').textContent='信息已修改，请重新生成后下载。';$('downloadHtml').disabled=$('downloadGif').disabled=true;}}
-function refreshSummary(force=false){if(!books.length)return;const result=suggestSummary(books);if(force||!summaryTouched)$('summaryTitle').value=result.title;$('themeText').textContent=result.themes.length?'阅读主题建议：'+result.themes.join('、'):'';}
+function refreshSummary(force=false){if(!books.length)return;const result=suggestSummary(books);if(force||!summaryTouched)$('summaryTitle').value=result.title;}
 function showBook(){
  const b=books[index];if(!b)return;
  for(const id of [...fields,'makeSummary','summaryTitle'])$(id).disabled=false;
@@ -34,8 +34,8 @@ function makePrompt(count){
 }
 async function copyPrompt(){
  const prompt=makePrompt(books.length);
- try{await navigator.clipboard.writeText(prompt);$('bulkStatus').textContent='指令已复制。打开 ChatGPT，上传相同封面并粘贴指令。';}
- catch{const fallback=$('promptFallback');fallback.hidden=false;fallback.value=prompt;fallback.focus();fallback.select();$('bulkStatus').textContent='请复制上面的指令，再打开 ChatGPT。';}
+ try{await navigator.clipboard.writeText(prompt);$('bulkStatus').textContent='指令已复制。请自行打开 ChatGPT 或其他支持图片的 AI，上传相同封面并粘贴指令。';}
+ catch{const fallback=$('promptFallback');fallback.hidden=false;fallback.value=prompt;fallback.focus();fallback.select();$('bulkStatus').textContent='请复制上面的指令，再自行打开你常用的 AI。';}
 }
 $('copyPrompt').onclick=copyPrompt;
 function parseBookRows(input){
@@ -56,7 +56,7 @@ function parseBookRows(input){
 $('applyBulk').onclick=()=>{
  if(!books.length){$('bulkStatus').textContent='请先上传封面。';return;}
  let rows;try{rows=parseBookRows($('bulkText').value);}catch(err){$('bulkStatus').textContent=err.message;return;}
- if(!rows.length){$('bulkStatus').textContent='请先粘贴 ChatGPT 返回的书单。';return;}
+ if(!rows.length){$('bulkStatus').textContent='请先粘贴 AI 返回的书单。';return;}
  if(rows.length!==books.length){$('bulkStatus').textContent='书单有 '+rows.length+' 行，封面有 '+books.length+' 张。请核对顺序及数量，暂未填入任何内容。';return;}
  if(books.some(b=>b.name||b.author||b.thought)&&!window.confirm('重新填入会替换现有书名、作者及书单中提供的一句话总结，是否继续？'))return;
  rows.forEach((r,i)=>{const b=books[i];b.name=r.name;b.author=r.author;if(r.thought!==null)b.thought=r.thought;});
@@ -73,7 +73,7 @@ $('files').addEventListener('change',async e=>{
  if(!list.length){status('没有可读取的图片，请选择 JPG、PNG 或 WebP。');$('generate').disabled=!books.length;$('applyBulk').disabled=!books.length;return;}
  books=list;index=0;summaryTouched=false;$('bulkText').value='';$('bulkStatus').textContent='';$('promptFallback').hidden=true;
  showCoverOrder();showBook();refreshSummary(true);markChanged();$('generate').disabled=false;$('applyBulk').disabled=false;
- status('已上传 '+list.length+' 本书'+(files.length>21?'（仅使用前21张）':'')+'。请按下方编号顺序将相同封面发给 ChatGPT。');e.target.value='';
+ status('已上传 '+list.length+' 本书'+(files.length>21?'（仅使用前21张）':'')+'。请按下方编号顺序将相同封面发给你常用的 AI。');e.target.value='';
 });
 fields.forEach((f,i)=>$(f).addEventListener('input',()=>{if(!books[index])return;const b=books[index];b[['name','author','thought'][i]]=$(f).value;if(i===0||i===2)refreshSummary();markChanged();}));
 $('prevBook').onclick=()=>{if(index>0){index--;showBook();}};$('nextBook').onclick=()=>{if(index<books.length-1){index++;showBook();}};
@@ -83,7 +83,7 @@ function finalRecords(){return books.map((b,i)=>({name:b.name.trim()||'第 '+(i+
 function makeHTML(list,reading){return WHEEL_TEMPLATE.replace('__RECORDS__',()=>safeJSON(list)).replace('__READING__',()=>safeJSON(reading));}
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 $('generate').onclick=()=>{
- if(!books.length)return;const list=finalRecords(),title=$('summaryTitle').value.trim(),reading={title,themes:title?themesFor(list):[]};const html=makeHTML(list,reading);
+ if(!books.length)return;const list=finalRecords(),title=$('summaryTitle').value.trim(),reading={title};const html=makeHTML(list,reading);
  generated={list,reading,html,revision};if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(new Blob([html],{type:'text/html'}));
  document.querySelector('.sample').hidden=true;$('livePreview').hidden=false;$('livePreview').src=previewUrl;
  $('previewCaption').textContent='你的年度阅读摩天轮 · 点击书籍查看阅读记忆';
@@ -101,7 +101,7 @@ async function makeGIF(snapshot){
  function overview(angle){ctx.fillStyle='#fff9e5';ctx.fillRect(0,0,width,height);ctx.save();ctx.scale(s,s);ctx.drawImage(bg,-.28981855*1984,-.00806452*1488,1.35483871*1984,1.01612903*1488);
  imgs.forEach((img,i)=>{const a=angle-Math.PI/2+i*Math.PI*2/imgs.length,x=723+560*Math.cos(a),y=704+566*Math.sin(a);ctx.fillStyle='#f1efe4';ctx.strokeStyle='#465452';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x,y,76,59,0,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(x,y-58);ctx.lineTo(x,y-69);ctx.stroke();ctx.save();rounded(ctx,x-48,y-44,96,88,18);ctx.clip();ctx.fillStyle='#fffdf4';ctx.fillRect(x-48,y-44,96,88);fit(ctx,img,x-48,y-44,96,88);ctx.restore();});
  ctx.fillStyle='#171717';ctx.textAlign='center';const x=1649;ctx.font='46px Georgia,serif';ctx.fillText('A Year in Books 2026',x,210);ctx.font='32px sans-serif';ctx.fillText('2026 阅读记忆',x,261);
- if(snapshot.reading.title){ctx.font='25px sans-serif';ctx.fillText('年度阅读人格',x,367);ctx.font='bold 54px sans-serif';const bottom=wrapped(ctx,snapshot.reading.title,x,428,470,60,3);ctx.font='34px sans-serif';snapshot.reading.themes.forEach((t,i)=>ctx.fillText(t,x,bottom+30+i*65));}
+ if(snapshot.reading.title){ctx.font='25px sans-serif';ctx.fillText('年度阅读人格',x,367);ctx.font='bold 54px sans-serif';ctx.fillText(snapshot.reading.title,x,428,470);}
  ctx.fillStyle='rgba(255,252,244,.90)';ctx.fillRect(0,1414,1984,74);ctx.fillStyle='#252525';ctx.font='31px sans-serif';ctx.fillText('@ 2026 Curious Bloom制作',992,1463);ctx.restore();}
  function detail(i,angle){overview(angle);ctx.fillStyle='rgba(32,45,45,.70)';ctx.fillRect(0,0,width,height);ctx.fillStyle='#fffcf4';rounded(ctx,95,105,690,450,12);ctx.fill();fit(ctx,imgs[i],120,132,260,396);ctx.fillStyle='#303b39';ctx.textAlign='left';const b=snapshot.list[i];ctx.font='bold 30px sans-serif';let y=wrapped(ctx,b.name,410,186,345,37,3);if(b.author){ctx.font='20px sans-serif';y=wrapped(ctx,b.author,410,y+10,345,28,3);}ctx.font='24px sans-serif';if(b.thought)wrapped(ctx,b.thought,410,y+32,345,32,6);}
  const emit=(delay)=>writer.frame(ctx.getImageData(0,0,width,height).data,delay,112);
@@ -112,3 +112,11 @@ async function makeGIF(snapshot){
  return writer.finish();
 }
 $('downloadGif').onclick=async()=>{if(busy||!generated||generated.revision!==revision)return;busy=true;const snapshot=generated;$('downloadGif').disabled=true;$('resultStatus').textContent='正在制作 GIF，手机上可能需要几十秒…';try{const blob=await makeGIF(snapshot);download(blob,'我的2026年度阅读摩天轮.gif');$('resultStatus').textContent='GIF 已生成（GIF 不包含声音）。';}catch(err){$('resultStatus').textContent='GIF 生成失败，请尝试桌面浏览器，或先下载互动 HTML。';console.error(err);}finally{busy=false;$('downloadGif').disabled=!generated||generated.revision!==revision;}};
+
+// Show the same current wheel design in the initial (still) example, without theme labels.
+if($('samplePreview') && typeof SAMPLE_RECORDS!=='undefined'){
+ const example=makeHTML(SAMPLE_RECORDS,{title:'生活探索者'})
+   .replace('let paused=motion.matches','let paused=true')
+   .replace('</style>','html,body{min-height:0;height:100%;overflow:hidden}body{display:block;min-height:0}main{width:100%;margin:0}.controls{display:none}.photo{pointer-events:none}</style>');
+ $('samplePreview').srcdoc=example;
+}
